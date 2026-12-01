@@ -12,7 +12,7 @@ date: "2026-12-01"
 # packages needed for fuel loading analyses
 # install.packages("boot")
 # install.packages("DT")
- install.packages("emmeans")
+# install.packages("emmeans")
 # install.packages("flexdashboard")
 # install.packages("fs")
 # install.packages("ggrepel")
@@ -44,7 +44,7 @@ library(fs)
 # library(ggrepel)
 library(here)
 library(htmltools)
-library(kableExtra)
+#library(kableExtra)
 library(knitr)
 library(lubridate)
 #library(multcomp)
@@ -56,16 +56,27 @@ library(purrr)
 #library(shiny)
 library(stringr)
 #library(stringdist)
+library(writexl)
+library(EnvStats)
+library(janitor)
 
 #set working directory
-path_data <- "S:/Protection/Fire/Ecology/effects/FireEffects_WorkingFolder/Captain Core Documents/Data_Analysis/Data/20261201_SEGIforFerriter/Raw/"
-path_out <- "S:/Protection/Fire/Ecology/effects/FireEffects_WorkingFolder/Captain Core Documents/Data_Analysis/Data/20261201_SEGIforFerriter/R_working/"
+path_data <- "C:/Users/imuscettola/Documents/R_data/20261201_SEGIforFerriter/Raw/"
+path_out <- "C:/Users/imuscettola/Documents/R_data/20261201_SEGIforFerriter/R_working/"
 
 #load data 
-ABCO_raw <- read.csv(paste0(path_data, "Trees - Individuals (metric)_XPT_SEGI.csv"))
+SEGI_raw <- read.csv(paste0(path_data, "Trees - Individuals (metric)_XPT_SEGI.csv"))
 ABCO_raw <- read.csv(paste0(path_data, "Trees - Individuals (metric)_XPT_ABCO.csv"))
 CADE_raw <- read.csv(paste0(path_data, "Trees - Individuals (metric)_XPT_CADE.csv"))
 THIN_raw <- read.csv(paste0(path_data, "Trees - Individuals (metric)_XPT_THIN.csv"))
+
+#compile all tree data into one dataframe
+Trees_raw <- bind_rows(
+  ABCO_raw %>% mutate(DamCd2 = as.character(DamCd2), DamCd3 = as.character(DamCd3), DamCd4 = as.character(DamCd4), DamCd5 = as.character(DamCd5)),
+  SEGI_raw %>% mutate(DamCd2 = as.character(DamCd2), DamCd3 = as.character(DamCd3), DamCd4 = as.character(DamCd4), DamCd5 = as.character(DamCd5)),
+  CADE_raw %>% mutate(DamCd2 = as.character(DamCd2), DamCd3 = as.character(DamCd3), DamCd4 = as.character(DamCd4), DamCd5 = as.character(DamCd5)),
+  THIN_raw %>% mutate(DamCd2 = as.character(DamCd2), DamCd3 = as.character(DamCd3), DamCd4 = as.character(DamCd4), DamCd5 = as.character(DamCd5))
+)
 
 ```
 
@@ -73,157 +84,11 @@ THIN_raw <- read.csv(paste0(path_data, "Trees - Individuals (metric)_XPT_THIN.cs
 Note: Only do once. After the data is tidied, the code saves the tidy data as a csv so it can be quickly referenced in the future.
 ##12/7/2025 IM Consider removing non-pertinent columns (i.e. trees remove CrFuBHt:CKR)
 
-###FWD
-```{r}
-#clean up dataframe 
-
-#clean up date, extract year of the visit, separate MacroPlot.Name into Monitoring Type and Plot Number
-FWD <- FWD_raw %>%
-  #fix the naming convention of Cedar Plot 1
-  mutate(MacroPlot.Name = ifelse(startsWith(MacroPlot.Name, "Cedar"), "B:FPIPO1T09:001", MacroPlot.Name)) %>%
-  # Separate MacroPlot.Name to get Monitoring type
-  separate(MacroPlot.Name, sep = ":", into = c("BurnType", "MonitoringType", "Plot"), remove = FALSE) %>%
-  # Remove relic X column
-  select(!X) %>%
-  # set column types
-  mutate(Plot=as.factor(Plot), Monitoring.Status = factor(Monitoring.Status, levels = c("Pre01", "Post01", "Re01Year01", "Re01Year02", "Re01Year05", "Re01Year10", "Pre02", "Post02", "Re02Year01", "Re02Year05", "Pre03", "Post03")))
-
-#Ensure blanks in visited column are NA
-FWD$Visited[FWD$Visited==""] <- NA
-
-# Filter for only data
-FWD_data <- FWD %>%
-  filter(is.na(Visited))
-
-#Filter for only headers
-FWD_header <- FWD %>%
-  filter(!is.na(Visited))
-
-rm(FWD, FWD_raw)
-
-```
-
-### CWD
-```{r}
-#clean up date, extract year of the visit, separate MacroPlot.Name into Monitoring Type and Plot Number
-CWD <- CWD_raw %>%
-  #fix the naming convention of Cedar Plot 1
-  mutate(MacroPlot.Name = ifelse(startsWith(MacroPlot.Name, "Cedar"), "B:FPIPO1T09:001", MacroPlot.Name)) %>%
-  # Separate MacroPlot.Name to get Monitoring type
-  separate(MacroPlot.Name, sep = ":", into = c("BurnType", "MonitoringType", "Plot"), remove = FALSE) %>%
-  # Remove relic X column
-  select(!X) %>%
-  # set column types
-  mutate(Plot=as.factor(Plot), Monitoring.Status = factor(Monitoring.Status, levels = c("Pre01", "Post01", "Re01Year01", "Re01Year02", "Re01Year05", "Re01Year10", "Pre02", "Post02", "Re02Year01", "Re02Year05", "Pre03", "Post03")))
-
-#Ensure blanks in visited column are NA
-CWD$Visited[CWD$Visited==""] <- NA
-
-# Filter for only data
-CWD_data <- CWD %>%
-  filter(is.na(Visited))
-
-#Filter for only headers
-CWD_header <- CWD %>%
-  filter(!is.na(Visited))
-
-rm(CWD, CWD_raw)
-```
-### DuffLitt
-```{r}
-#clean up date, extract year of the visit, separate MacroPlot.Name into Monitoring Type and Plot Number
-DuffLitt <- DuffLitt_raw %>%
-  #fix the naming convention of Cedar Plot 1
-  mutate(MacroPlot.Name = ifelse(startsWith(MacroPlot.Name, "Cedar"), "B:FPIPO1T09:001", MacroPlot.Name)) %>%
-  # Separate MacroPlot.Name to get Monitoring type
-  separate(MacroPlot.Name, sep = ":", into = c("BurnType", "MonitoringType", "Plot"), remove = FALSE) %>%
-  # Remove relic X column
-  select(!X) %>%
-  # set column types
-  mutate(Plot=as.factor(Plot), Monitoring.Status = factor(Monitoring.Status, levels = c("Pre01", "Post01", "Re01Year01", "Re01Year02", "Re01Year05", "Re01Year10", "Pre02", "Post02", "Re02Year01", "Re02Year05", "Pre03", "Post03")))
-
-#Ensure blanks in visited column are NA
-DuffLitt$Visited[DuffLitt$Visited==""] <- NA
-
-# Filter for only data
-DuffLitt_data <- DuffLitt %>%
-  filter(is.na(Visited))
-
-#Filter for only headers
-DuffLitt_header <- DuffLitt %>%
-  filter(!is.na(Visited))
-
-rm(DuffLitt, DuffLitt_raw)
-```
-### PostBurnSev
-```{r}
-#clean up date, extract year of the visit, separate MacroPlot.Name into Monitoring Type and Plot Number
-PostBurnSev <- PostBurnSev_raw %>%
-  #fix the naming convention of Cedar Plot 1
-  mutate(MacroPlot.Name = ifelse(startsWith(MacroPlot.Name, "Cedar"), "B:FPIPO1T09:001", MacroPlot.Name)) %>%
-  #Separate Date column into Date and Time columns
-  separate(Date, sep = " ", into = c("Date", "Time")) %>%
-  separate(Date, sep = "/", into = c("Month", "Day", "Year"), remove = FALSE) %>%
-  select(!c("Month", "Day")) %>%
-  # Separate MacroPlot.Name to get Monitoring type
-  separate(MacroPlot.Name, sep = ":", into = c("BurnType", "MonitoringType", "Plot"), remove = FALSE) %>%
-  # Remove relic X column
-  select(!X) %>%
-  # set column types
-  mutate(Plot=as.factor(Plot), Year = as.numeric(Year), Monitoring.Status = factor(Monitoring.Status, levels = c("Pre01", "Post01", "Re01Year01", "Re01Year02", "Re01Year05", "Re01Year10", "Pre02", "Post02", "Re02Year01", "Re02Year05", "Pre03", "Post03")))
-
-#Ensure blanks in visited column are NA
-PostBurnSev$Visited[PostBurnSev$Visited==""] <- NA
-
-# Filter for only data
-PostBurnSev_data <- PostBurnSev %>%
-  filter(is.na(Visited))
-
-#Filter for only headers
-PostBurnSev_header <- PostBurnSev %>%
-  filter(!is.na(Visited))
-
-rm(PostBurnSev, PostBurnSev_raw)
-```
-### Seedlings 
-```{r}
-#clean up date, extract year of the visit, separate MacroPlot.Name into Monitoring Type and Plot Number
-Seedlings <- Seedlings_raw %>%
-  #fix the naming convention of Cedar Plot 1
-  mutate(MacroPlot.Name = ifelse(startsWith(MacroPlot.Name, "Cedar"), "B:FPIPO1T09:001", MacroPlot.Name)) %>%
-  #Separate Date column into Date and Time columns
-  separate(Date, sep = " ", into = c("Date", "Time")) %>%
-  separate(Date, sep = "/", into = c("Month", "Day", "Year"), remove = FALSE) %>%
-  select(!c("Month", "Day")) %>%
-  # Separate MacroPlot.Name to get Monitoring type
-  separate(MacroPlot.Name, sep = ":", into = c("BurnType", "MonitoringType", "Plot"), remove = FALSE) %>%
-  # Remove relic X column
-  select(!X) %>%
-  # set column types
-  mutate(Plot=as.factor(Plot), Year = as.numeric(Year), Monitoring.Status = factor(Monitoring.Status, levels = c("Pre01", "Post01", "Re01Year01", "Re01Year02", "Re01Year05", "Re01Year10", "Pre02", "Post02", "Re02Year01", "Re02Year05", "Pre03", "Post03")))
-
-#Ensure blanks in visited column are NA
-Seedlings$Visited[Seedlings$Visited==""] <- NA
-
-# Filter for only data
-Seedlings_data <- Seedlings %>%
-  filter(is.na(Visited))
-
-#Filter for only headers
-Seedlings_header <- Seedlings %>%
-  filter(!is.na(Visited))
-
-#good! looking at the header, the sampling area for all of the reads is 250m2
-
-rm(Seedlings, Seedlings_raw)
-```
 
 ### Trees 
 ```{r}
 #clean up date, extract year of the visit, separate MacroPlot.Name into Monitoring Type and Plot Number
 Trees <- Trees_raw %>%
-  #fix the naming convention of Cedar Plot 1
-  mutate(MacroPlot.Name = ifelse(startsWith(MacroPlot.Name, "Cedar"), "B:FPIPO1T09:001", MacroPlot.Name)) %>%
   #Separate Date column into Date and Time columns
   separate(Date, sep = " ", into = c("Date", "Time")) %>%
   separate(Date, sep = "/", into = c("Month", "Day", "Year"), remove = FALSE) %>%
@@ -233,13 +98,13 @@ Trees <- Trees_raw %>%
   # Remove relic X column
   select(!X) %>%
   # set column types
-  mutate(Plot=as.factor(Plot), Year = as.numeric(Year), Monitoring.Status = factor(Monitoring.Status, levels = c("Pre01", "Post01", "Re01Year01", "Re01Year02", "Re01Year05", "Re01Year10", "Pre02", "Post02", "Re02Year01", "Re02Year05", "Pre03", "Post03"))) %>%
+  mutate(Plot=as.factor(Plot), Year = as.numeric(Year), Monitoring.Status = factor(Monitoring.Status, levels = c("Pre00", "Re00Year01", "Re00Year02", "Re00Year04", "Re00Year05", "Re00Year06", "Re00Year10", "Re00Year20", "Re00Year30", "Pre01", "Post01", "Re01Year01", "Re01Year02", "Re01Year03", "Re01Year04", "Re01Year05", "Re01Year10", "Re01Year20", "Re01Year21",  "Re01Year30",  "Re01Year32", "Pre02", "Post02", "Re02Year01", "Re02Year02", "Re02Year05",  "Re02Year08", "Re02Year10", "Re02Year12", "Re02Year20", "Pre03", "Post03", "Re03Year01", "Re03Year02", "Re03Year05", "Re03Year10", "Re03Year11", "Pre04", "Post04", "Re04Year01", "Re04Year05"))) %>%
   #tidy the Tree data - noticed that there were trees with "d" status and "S" status in the data -> these need to be corrected to "D" status
-  mutate(Status = ifelse(Status == "d", "D", ifelse(Status == "S", "D", Status))) %>%
+  #mutate(Status = ifelse(Status == "d", "D", ifelse(Status == "S", "D", Status))) %>%
    #calculate basal area metric (BA_m2) and imperial (BA_ft2)
   mutate(DBH_in = DBH*0.393701, BA_m2 = pi*(DBH/2)^2/10000, BA_ft2 = pi*(DBH*0.393701/2)^2/144) %>%
   #remove DD trees because the lack of DBH messes with subsequent analyses.
-  filter(!is.na(DBH)) #%>%
+  filter(!CrwnCl=="DD") #%>%
   #count of trees/ac needed for downstream analyses
   #mutate(Count = 1*0.24710538)
   
@@ -252,8 +117,707 @@ Trees_data <- Trees %>%
   filter(is.na(Visited))
 
 #Filter for only headers
-Trees_header <- Trees %>%
+header_DBHandHt <- Trees %>%
   filter(!is.na(Visited))
 
 rm(Trees, Trees_raw)
 ```
+
+## filter for trees where DBH and height were taken
+
+```{r}
+#Ensure blanks in DBH and Height columns are NA
+Trees_data$Visited[Trees_data$DBH==""] <- NA
+Trees_data$Visited[Trees_data$Ht==""] <- NA
+
+#filter for trees where DBH and height were taken 
+Trees_DBHandHt <- Trees_data %>%
+  filter(!is.na(DBH), !is.na(Ht))
+
+#filter for visits where DBH and height were taken
+header_DBHandHt <- semi_join(Trees_header, Trees_DBHandHt, by = c("MacroPlot.Name", "Monitoring.Status", "Date"))
+```
+
+## save dataframes
+```{r}
+write.csv(row.names = FALSE, header_DBHandHt, paste0(path_out, "Metadata_of_Read.csv"))
+write.csv(row.names = FALSE, Trees_DBHandHt, paste0(path_out, "SEGI_Trees_with_DBH_and_Height.csv"))
+```
+
+
+# Run QA/QC script on final dataset
+## Create a blank error log
+
+This error log data frame will be filled in as we run the qa/qc function unless no errors are present.
+
+```{r}
+# Blank data frame for no errors
+errors_blank <- data.frame("SavedQuery" = "",
+                           "MacroPlot.Name" = "",
+                           "Date" = as.Date(NA),
+                           "Error" = "No Error",
+                           "Comment" = "")
+```
+## Create QA/QC function
+
+This function needs four variable inputs to operate: data, query, query_message, and values_check. The output of this function is a complete error log.
+
+Values_check should be a string of T/F statements. A FALSE value will be read as an error and flagged. An NA value will be set to FALSE and also flagged as an error. Errors are also consolidated by plot and date to make the error logs more readable.
+
+```{r}
+
+# Create error group. Duplicate errors will be grouped by these columns.
+errors_group <- c("SavedQuery", "MacroPlot.Name", "Date", "Error")
+
+# QAQC function
+qaqc <- function(data, query, query_message, values_check) {
+  
+  # Check if there is data to QAQC
+  if(nrow(data) == 0) {
+    # If there is no data, default to "No Error" data frame
+    errors <- errors_blank %>%
+      mutate("SavedQuery" = query,
+             "Error" = "No Error")
+    # If there is data, perform error check
+  } else {
+    
+    # Use relevant dataset to look for errors
+    errors <- data %>%
+      # Add columns relevant to error checking
+      # Populate the "SavedQuery" column with the query name
+      mutate("SavedQuery" = query,
+             # Populate the "Error" column with the query message and relevant data
+             "Error" = paste(query_message, "=", values_data),
+            ) %>%
+      
+      # Filter for data which is "false" (data does not match valid conditions)
+      # NA values are treated as "false" (missing data is not valid)
+      filter(!(values_check %>% replace_na(FALSE))) %>%
+      # Select relevant columns to view errors
+      select(colnames(errors_blank))
+    
+    # Next, check if there are duplicate errors
+    errors_temp <- errors %>%
+      get_dupes(all_of(errors_group))
+    # Merge duplicate errors
+    errors <- unique(merge(errors, errors_temp, all = T))
+    # If duplicate errors exist, add number of duplicates to error message
+    errors <- errors %>%
+      mutate(Error = ifelse(is.na(dupe_count), Error, paste0("(x", dupe_count, ") ", Error))) %>%
+      select(!"dupe_count")
+  }
+  
+  # Check if there are no errors
+  if (nrow(errors) == 0) {
+    # If there are no errors, default to "No Error" data frame
+    errors <- errors_blank %>%
+      mutate(SavedQuery = query,
+             Error = "No Error")
+    # If there are errors, keep error log you just created
+  } else {
+    errors <- errors
+  }}
+```
+
+## TREES ERROR CHECKS
+
+#### Header Metadata:
+
+Macroplot size = 0.1
+
+```{r}
+# Set parameters  for the QAQC function
+
+# Load the data frame containing the "Trees" header information
+data <- header_DBHandHt
+# Define a descriptive string for the query related to the MacroPlot size
+query <- "Trees Header MacroPlot Size" 
+# Set a message to indicate what aspect is being checked
+query_message <- "MacroPlot size" 
+# Extract the "MacroPlotSize" column from the data frame into a variable for checking
+values_data <- as.numeric(data$MacroPlotSize)
+# Define the valid size expected in the data
+values_valid <- 0.1
+# create a logical vector (T,T,F,T...etc.)indicating which rows meet the valid size condition
+values_check <- values_data == values_valid
+
+# Identify errors by calling the QAQC function and store the results
+errors_Trees_MacroPlotSize <- qaqc(data, query, query_message, values_check)
+
+```
+
+Snagplot size = 0.1
+
+```{r}
+
+# Set parameters
+data <- header_DBHandHt
+query <- "Trees Header SnagPlot Size" 
+query_message <- "SnagPlot size" 
+values_data <- as.numeric(data$SnagPlotSize)
+values_valid <- 0.1
+values_check <- values_data == values_valid
+
+#Identify errors
+errors_Trees_SnagPlotSize <- qaqc(data, query, query_message, values_check)
+
+```
+
+Break point diameter = 15
+
+```{r}
+
+#Set parameters
+data <- header_DBHandHt
+query <- "Trees Header Break Point Diameter" 
+query_message <- "Break Point Diameter" 
+values_data <- as.numeric(data$BrkPntDia)
+values_valid <- 15
+values_check <- values_data == values_valid
+
+#Identify errors
+errors_Trees_BrkPntDia <- qaqc(data, query, query_message, values_check)
+```
+
+Field team is filled in
+
+```{r}
+
+#Set parameters
+data <- header_DBHandHt
+query <- "Trees Header Field Team" 
+query_message <- "Field Team" 
+values_data <- data$FieldTeam
+values_valid <- !is.na(values_data)
+values_check <- values_valid
+
+#Identify errors
+errors_Trees_FieldTeam <- qaqc(data, query, query_message, values_check)
+
+```
+
+#### Tree data:
+
+```{r}
+#First defign dead and live CrwnCl so we can sort through them
+dead_classes <- c("DD", "BAD", "BBD", "CUS", "CS", "RS", "LBS")
+live_classes <- c("D", "C", "I", "SC", "O")
+```
+
+Quarter = 1, 2, 3, 4
+
+```{r}
+
+#Set parameters
+data <- Trees_DBHandHt
+query <- "Valid Quarter Numbers"
+query_message <- paste0("Tag #", data$TagNo,": Quarter Number")
+values_data <- data$QTR
+values_valid <- c(1, 2, 3, 4)
+values_check <- (values_data %in% values_valid)
+
+#Identify errors
+errors_Trees_QTRNum <- qaqc(data, query, query_message, values_check)
+```
+
+Tree Tag is a positive integer
+
+```{r}
+
+#Set parameters
+data <- Trees_DBHandHt
+query <- "Tree Tag"
+query_message <- "Tree Tag Value"
+values_data <- data$TagNo
+values_valid <- seq(1, 1e6, by = 1)
+values_check <- (values_data %in% values_valid) 
+
+#Identify errors
+errors_Trees_PosTag <- qaqc(data, query, query_message, values_check)
+
+```
+
+Tree status:
+
+```{r}
+
+#Set parameters
+data <- Trees_DBHandHt
+query <- "Tree Status"
+query_message <- "Tree Status"
+values_data <- data$Status
+values_check <- values_data %in% c("L", "D") 
+
+#Identify errors
+errors_Trees_Status <- qaqc(data, query, query_message, values_check)
+
+```
+
+DBH values are valid. Here we are using a Rosner's outlier test to flag outliers as well as flagging values that are \<0 and have a dead Crown class: DD, BBD, or CUS. We also are separating out SEGIs and running them in a seperate outliers test.
+
+```{r}
+# Perform Rosner's Test for outliers.
+# This test is most appropriate when the sample size is large (n > 20). 
+
+#Separate SEGI and nonSEGI trees
+SEGI_data <- Trees_DBHandHt %>%
+  filter(Species.Symbol == "SEGI1")
+
+
+#Rosner's for only SEGIs
+# Filter all data to remove NA values for outlier test
+data_temp <- SEGI_data %>%
+  filter(!is.na(DBH)) %>%
+  filter(!CrwnCl %in% c("DD", "BBD", "CUS"))
+# Perform Rosner test on the valid column values
+data_rosner <- rosnerTest(data_temp$DBH)
+outliers <- data_rosner$all.stats$Value[data_rosner$all.stats$Outlier]
+max_DBH_SEGI <- min(outliers) - 1
+
+
+# Set parameters for SEGIs
+data <- SEGI_data
+query <- "DBH"
+query_message <- case_when(
+  is.na(data$DBH) ~ "DBH",
+  !is.na(data$DBH) & data$DBH > max_DBH_SEGI ~ paste0("Tag #", data$TagNo, ": DBH (outlier)"),
+  data$CrwnCl %in% c("DD", "CUS", "BBD") ~ paste0("Tag #", data$TagNo, ": DBH (", data$CrwnCl, ")"),
+  TRUE ~ paste0("Tag #", data$TagNo, ": DBH"))
+values_data <- data$DBH
+values_check <- (
+  # Live trees: DBH valid
+  data$CrwnCl %in% live_classes & values_data > 0 & values_data <= max_DBH_SEGI) |
+(
+  # Dead trees: DBH valid
+  !(data$CrwnCl %in% c("DD", "CUS", "BBD")) & values_data > 0 & values_data <= max_DBH_SEGI) |
+(
+  # Dead trees DD, CUS, BBD: NA allowed
+  data$CrwnCl %in% c("DD", "CUS", "BBD") & is.na(values_data))
+
+
+# Identify errors for SEGIS
+errors_Trees_DBH_SEGI <- qaqc(data, query, query_message, values_check)
+
+```
+
+Height values are valid. Again using a Rosner's outlier test and flagging negative numbers.
+
+```{r}
+# Perform Rosner's Test for outliers.
+# This test is most appropriate when the sample size is large (n > 20). 
+
+# Filter all data to remove NA values for outlier test
+data_temp <- Trees_DBHandHt %>%
+  filter(!is.na(Ht))
+# Perform Rosner test on the valid column values
+data_rosner <- rosnerTest(data_temp$Ht)
+outliers <- data_rosner$all.stats$Value[data_rosner$all.stats$Outlier]
+max_Ht <- min(outliers) - 1
+
+# Set parameters
+data <- Trees_DBHandHt
+query <- "Trees Height "
+query_message <- case_when(
+  is.na(data$Ht) ~ "Height",
+  !is.na(data$Ht) & data$Ht > max_Ht ~ paste0("Tag #", data$TagNo, ": Height (outlier)"),
+  data$CrwnCl == "DD" ~ paste0("Tag #", data$TagNo, ": Height (", data$CrwnCl, ")"),
+  TRUE ~ paste0("Tag #", data$TagNo, ": Height")
+)
+values_data <- data$Ht
+values_check <- (
+  # Valid Heights
+  !(data$CrwnCl == "DD") & values_data > 0 & values_data <= max_Ht) |
+(
+  # Dead and Down trees DD: NA allowed
+  data$CrwnCl == "DD" & is.na(values_data))
+
+
+# Identify errors
+errors_Trees_Ht <- qaqc(data, query, query_message, values_check)
+```
+
+Live crown base height values are valid. Rosner's test for outliers, flagging negative values, flagging values that are larger than the height of the tree.
+
+```{r}
+# Perform Rosner's Test for outliers.
+# This test is most appropriate when the sample size is large (n > 20). 
+
+# Filter all data to remove NA values for outlier test
+data_temp <- Trees_DBHandHt %>%
+  filter(!is.na(LiCrBHt))
+# Perform Rosner test on the valid column values
+data_rosner <- rosnerTest(data_temp$LiCrBHt)
+outliers <- data_rosner$all.stats$Value[data_rosner$all.stats$Outlier]
+max_LiCrBHt <- min(outliers) - 1
+
+# Set parameters
+data <- Trees_DBHandHt
+query <- "Live Crown Base Height"
+query_message <- case_when(
+  is.na(data$LiCrBHt) ~ "Live Crown Base Height",
+  !is.na(data$LiCrBHt) & data$LiCrBHt > max_LiCrBHt ~ paste0("Tag #", data$TagNo, ": Live Crown Base Height (outlier)"),
+  !is.na(data$LiCrBHt) & data$LiCrBHt > data$Ht ~ paste0("Tag #", data$TagNo, ": Live Crown Base Height > Height"),
+  data$CrwnCl %in% dead_classes ~ paste0("Tag #", data$TagNo, ": Live Crown Base Height (", data$CrwnCl, ")"),
+  TRUE ~ paste0("Tag #", data$TagNo, ": Live Crown Base Height")
+)
+values_data <- data$LiCrBHt
+values_check <- (
+  # Live trees: must have valid value
+  data$CrwnCl %in% live_classes &
+  values_data >= 0 &
+  values_data <= max_LiCrBHt &
+  values_data <= data$Ht
+) |
+(
+  # Dead trees: must be NA
+  data$CrwnCl %in% dead_classes &
+  is.na(values_data)
+)
+
+
+# Identify errors
+errors_Trees_LiCrBHt <- qaqc(data, query, query_message, values_check)
+```
+
+Crown class values are valid. Status must match CPCs:
+
+Live trees = live classes
+
+Dead trees = dead classes
+
+```{r}
+
+#Set parameters
+data <- Trees_DBHandHt
+query <- "Valid Crown Class"
+query_message <- case_when(
+   (data$Status == "D" & data$CrwnCl %in% live_classes) | (data$Status == "L" & data$CrwnCl %in% dead_classes) 
+      ~ paste0("Tag #", data$TagNo, " (Status ", data$Status,"): Crown Class"),
+   is.na(values_data) | data$CrwnCl %in% c("x","X")
+      ~ "Crown Class",
+   (data$Status == "L" & data$CrwnCl %in% live_classes) | (data$Status == "D" & data$CrwnCl %in% dead_classes)
+      ~ paste0("Tag #", data$TagNo, ": Crown Class"),
+   TRUE ~ "Crown Class"
+)
+values_data <- data$CrwnCl
+values_valid <- c("D", "C", "I", "SC", "RS", "LBS", "CS", "BAD", "BBD", "DD", "CUS", "O")
+values_check <- (values_data %in% values_valid) &
+  (data$Status == "L" & values_data %in% live_classes | 
+     data$Status == "D" & values_data %in% dead_classes)
+
+#Identify errors
+errors_Trees_CrwnCl <- qaqc(data, query, query_message, values_check)
+```
+
+Char height values are valid. Rosner's test for outliers, flagging negative values, flagging values that are larger than the height of the tree.
+
+```{r}
+# Perform Rosner's Test for outliers.
+# This test is most appropriate when the sample size is large (n > 20). 
+
+# Filter all data to remove NA values for outlier test
+data_temp <- Trees_DBHandHt %>%
+  filter(!is.na(CharHt))
+# Perform Rosner test on the valid column values
+data_rosner <- rosnerTest(data_temp$CharHt)
+outliers <- data_rosner$all.stats$Value[data_rosner$all.stats$Outlier]
+max_CharHt <- min(outliers) - 1
+
+# Set parameters
+data <- Trees_DBHandHt
+query <- "Trees Values CharHt"
+query_message <- case_when(
+    data$CharHt >= data$Ht ~ paste0("Tag #", data$TagNo, ": Char Height > Height"),
+    data$CharHt >= max_CharHt ~ paste0("Tag #", data$TagNo, "(Outlier): Char Height"),
+    is.na(data$CharHt) ~ "Char Height",
+    is.na(data$Ht) ~ "(Height missing): Char Height",
+    TRUE ~ paste0("Tag #", data$TagNo, ": Char Height")
+    )
+    
+values_data <- data$CharHt
+  # Separate post and non-post
+  is_post <- grepl("Post", data$Monitoring.Status)
+  is_na <- is.na(values_data)
+values_valid <- values_data >= 0 &
+                values_data <= max_CharHt &
+                values_data <= data$Ht
+values_check <- (!is_na & values_valid) |
+                (is_na & !is_post)
+
+
+# Identify errors
+errors_Trees_CharHt <- qaqc(data, query, query_message, values_check)
+```
+
+Scorch height values are valid. Rosner's test for outliers, flagging negative values, flagging values that are larger than the height of the tree.
+
+```{r}
+# Perform Rosner's Test for outliers.
+# This test is most appropriate when the sample size is large (n > 20). 
+
+# Filter all data to remove NA values for outlier test
+data_temp <- Trees_DBHandHt %>%
+  filter(!is.na(ScorchHt))
+# Perform Rosner test on the valid column values
+data_rosner <- rosnerTest(data_temp$ScorchHt)
+outliers <- data_rosner$all.stats$Value[data_rosner$all.stats$Outlier]
+max_ScorchHt <- min(outliers) - 1
+
+# Set parameters
+data <- Trees_DBHandHt
+query <- "Trees Values ScorchHt"
+query_message <- query_message <- case_when(
+    data$ScorchHt >= data$Ht ~ paste0("Tag #", data$TagNo, ": Scorch Height > Height"),
+    data$ScorchHt >= max_ScorchHt ~ paste0("Tag #", data$TagNo, "(Outlier): Scorch Height"),
+    is.na(data$ScorchHt) ~ "Scorch Height",
+    is.na(data$Ht) ~ "(Height missing): Scorch Height",
+    TRUE ~ paste0("Tag #", data$TagNo, ": Scorch Height")
+    )
+values_data <- data$ScorchHt
+  # Separate post and non-post
+  is_post <- grepl("Post", data$Monitoring.Status)
+  is_na <- is.na(values_data)
+values_valid <- values_data >= 0 &
+                values_data <= max_ScorchHt &
+                values_data <= data$Ht
+values_check <- (!is_na & values_valid) |
+                (is_na & !is_post)
+
+
+# Identify errors
+errors_Trees_ScorchHt <- qaqc(data, query, query_message, values_check)
+```
+
+Scorch percent valid values are between 0% and 100%.
+
+```{r}
+#Set parameters
+data <- Trees_DBHandHt
+query <- "Crown Scorch Percent"
+query_message <- "Crown Scorch Percent Value"
+values_data <- data$CrScPct
+  # Separate post and non-post
+  is_post <- grepl("Post", data$Monitoring.Status)
+  is_na <- is.na(values_data)
+values_valid <- 
+  values_data >= 0 &
+  values_data <= 100 
+
+values_check <- (!is_na & values_valid) |
+                (is_na & !is_post)
+  
+#Identify errors
+errors_Trees_CrScPct <- qaqc(data, query, query_message, values_check)
+
+```
+
+#### Damage Codes:
+
+Codes are valid values
+
+```{r}
+#DamCd1
+#Set parameters
+data <- Trees_DBHandHt
+query <- "Valid Damage Codes"
+query_message <- "Damage Code"
+values_data <- data$DamCd1
+values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND")
+values_check <- 
+  is.na(values_data) | 
+  (values_data %in% values_valid)
+
+#Identify errors
+errors_Trees_DamCd1 <- qaqc(data, query, query_message, values_check)
+```
+
+```{r}
+#DamCd2
+#Set parameters
+data <- Trees_DBHandHt
+query <- "Valid Damage Codes"
+query_message <- "Damage Code"
+values_data <- data$DamCd2
+values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND")
+values_check <- 
+  is.na(values_data) |
+  (values_data %in% values_valid)
+
+#Identify errors
+errors_Trees_DamCd2 <- qaqc(data, query, query_message, values_check)
+```
+
+```{r}
+#DamCd3
+#Set parameters
+data <- Trees_DBHandHt
+query <- "Valid Damage Codes"
+query_message <- "Damage Code"
+values_data <- data$DamCd3
+values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND")
+values_check <- 
+  is.na(values_data) | 
+  (values_data %in% values_valid)
+
+#Identify errors
+errors_Trees_DamCd3 <- qaqc(data, query, query_message, values_check)
+```
+
+```{r}
+#DamCd4
+#Set parameters
+data <- Trees_DBHandHt
+query <- "Valid Damage Codes"
+query_message <- "Damage Code"
+values_data <- data$DamCd4
+values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND")
+values_check <- 
+  is.na(values_data) |
+  (values_data %in% values_valid)
+
+#Identify errors
+errors_Trees_DamCd4 <- qaqc(data, query, query_message, values_check)
+```
+
+```{r}
+#DamCd5
+#Set parameters
+data <- Trees_DBHandHt
+query <- "Valid Damage Codes"
+query_message <- "Damage Code"
+values_data <- data$DamCd5
+values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND")
+values_check <- 
+  is.na(values_data) |
+  (values_data %in% values_valid)
+
+#Identify errors
+errors_Trees_DamCd5 <- qaqc(data, query, query_message, values_check)
+```
+
+Combine damage codes for clarity:
+
+```{r}
+# Save to Damage Codes error list
+errors_Trees_DamCds <- rbind(errors_Trees_DamCd1, errors_Trees_DamCd2, errors_Trees_DamCd3, errors_Trees_DamCd4, errors_Trees_DamCd5)
+
+#Remove all the excess DamCd error data frames
+remove(errors_Trees_DamCd1, errors_Trees_DamCd2, errors_Trees_DamCd3, errors_Trees_DamCd4, errors_Trees_DamCd5)
+```
+
+#### Checking for duplicate tags:
+
+Tree tags should not have duplicates withing the same plot. Separate by plot and year to differentiate what is really a duplicate.
+
+```{r}
+#Set parameters
+data <- Trees_DBHandHt
+query <- "Tree Tags"
+query_message <- "Duplicate Tree tags"
+values_data <- data$TagNo
+values_check <-
+  data %>%
+  group_by(Plot, Date) %>%
+  mutate(values_check = duplicated(TagNo) | duplicated(TagNo, fromLast = TRUE)) %>%
+  ungroup() %>%
+  pull(values_check)
+values_check<- !values_check
+
+#Identify errors
+errors_Trees_DupTag <- qaqc(data, query, query_message, values_check)
+  
+```
+
+#### Tree status change
+
+This data check is looking for trees that are "resurrected", meaning they were marked "D" in one read, and then marked "L" in a later read. The error log shows the status of the tree (L/D) and the trees "death date."
+
+Status Columns:
+
+-   Status_Count = How many unique statuses have been recorded for each individual tree? Count of 1 means that the tree has been alive or dead for the entirety of data collection. Count of 2 means that the tree has been both alive and dead.
+
+-   MinDeadDate = What date was the tree first recorded as Dead?
+
+-   MinLiveDate = What date was the tree first recorded as Live?
+
+```{r}
+#Add a status count column
+Trees_DBHandHt_CrossYear_Status <- Trees_DBHandHt %>% 
+  group_by(TagNo, MacroPlot.Name) %>% 
+  mutate(Status_Count = n_distinct(Status)) %>% 
+  ungroup() %>% 
+  arrange(TagNo, MacroPlot.Name, Date)
+#Status counts will be 1, 2, or 3(only if we have an error in status column)
+
+# add min death date to data_temp
+data_temp_Status_AllDead <- Trees_DBHandHt_CrossYear_Status %>% 
+  filter(Status_Count == 1 & Status == "D")
+data_temp_Status_SomeDead <- Trees_DBHandHt_CrossYear_Status %>% 
+  filter(Status_Count > 1)
+data_temp_Status_Dead <- rbind(data_temp_Status_AllDead, data_temp_Status_SomeDead)
+
+data_temp_MinDeadDate <- data_temp_Status_Dead %>% 
+  filter(Status == "D") %>% 
+  group_by(TagNo, MacroPlot.Name) %>% 
+  mutate(MinDeadDate = min(Date)) %>% 
+  select(TagNo, MacroPlot.Name, MinDeadDate) %>% 
+  unique()
+
+data_temp_merge_Status_Dead <- merge(data_temp_Status_Dead, data_temp_MinDeadDate, all = T)
+
+# add min live date to data_temp
+data_temp_Status_AllLive <- Trees_DBHandHt_CrossYear_Status %>% 
+  filter(Status_Count == 1 & Status == "L")
+data_temp_Status_SomeLive <- Trees_DBHandHt_CrossYear_Status %>% 
+  filter(Status_Count > 1)
+data_temp_Status_Live <- rbind(data_temp_Status_AllLive, data_temp_Status_SomeLive)
+
+data_temp_MinLiveDate <- data_temp_Status_Live %>% 
+  filter(Status == "L") %>% 
+  group_by(TagNo, MacroPlot.Name) %>% 
+  mutate(MinLiveDate = min(Date)) %>% 
+  select(TagNo, MacroPlot.Name, MinLiveDate) %>% 
+  unique()
+
+data_temp_merge_Status_Live <- merge(data_temp_Status_Live, data_temp_MinLiveDate, all = T)
+
+# merge
+data_temp_merge_Status <- merge(data_temp_merge_Status_Dead, data_temp_merge_Status_Live, all = T)
+
+remove(Trees_DBHandHt_CrossYear_Status, data_temp_Status_AllDead, data_temp_Status_SomeDead, data_temp_Status_Dead, data_temp_MinDeadDate, data_temp_merge_Status_Dead, data_temp_Status_AllLive, data_temp_Status_SomeLive, data_temp_Status_Live, data_temp_MinLiveDate, data_temp_merge_Status_Live)
+```
+
+Status Dead to Live:
+
+Trees change status from D to L over time.
+
+Filter for Status = L. Check that the sample event date is not later than the death date.
+
+NOTE: Error log will consolidate errors by Tag Number and Plot. This is needed because it flags every instance of the specific tree, not just the read where it became alive again. Functionally, it still achieves the desired objective and the consolidation code cleans up the error log data frame, but it does not highlight the specific year in which the tree "resurrected". The "MinDeadDate" is the starting point. Usually the very next read is where the tree was marked as "Live" once more, but this may not be the case across all plots and reads. For future users: ignore the number in parentheses.
+
+```{r}
+# Set parameters 
+#data <- merge(Trees_data, data_temp_merge_Status, all = T) %>% 
+  #filter(Status == "L")
+data <- data_temp_merge_Status %>% 
+  filter(Status == "L") 
+query <- "Trees Status" 
+query_message <- paste0("Tag ", data$TagNo, ": Status = ", data$Status, ". ", "Death date")
+values_data <- (data$MinDeadDate)
+values_valid <- (data$Date)
+values_check <- (values_data >= values_valid) %>% replace_na(TRUE)
+
+# Identify errors
+errors_Trees_CrossYear_Status <- qaqc(data, query, query_message, values_check)
+```
+
+## Trees Error Log
+
+```{r}
+# Save to master error list
+errors_Trees <- rbind(errors_Trees_MacroPlotSize, errors_Trees_SnagPlotSize, errors_Trees_BrkPntDia, errors_Trees_FieldTeam, errors_Trees_QTRNum, errors_Trees_PosTag, errors_Trees_Status, errors_Trees_DBH_SEGI, errors_Trees_Ht, errors_Trees_LiCrBHt, errors_Trees_CrwnCl, errors_Trees_CharHt, errors_Trees_ScorchHt, errors_Trees_CrScPct, errors_Trees_DamCds, errors_Trees_DupTag, errors_Trees_CrossYear_Status)
+
+# Save master error log to computer
+write.csv(row.names=FALSE, errors_Trees, paste0(path_out, "QAQC_Error_Log.csv"))
+```
+
