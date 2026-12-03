@@ -1,0 +1,320 @@
+---
+title: "SEGI6forcloud2trees"
+output: html_document
+date: "2026-12-03"
+---
+
+#R setup
+
+```{r}
+#install packages
+#install.packages(c("ggplot2", "dplyr", "tidyverse"))
+# packages needed for fuel loading analyses
+# install.packages("boot")
+# install.packages("DT")
+# install.packages("emmeans")
+# install.packages("flexdashboard")
+# install.packages("fs")
+# install.packages("ggrepel")
+# install.packages("here")
+# install.packages("htmltools")
+# install.packages("kableExtra")
+# install.packages("knitr")
+# install.packages("lubridate")
+# install.packages("multcomp")
+# install.packages("multcompView")
+# install.packages("patchwork")
+# install.packages("plotly")
+# install.packages("purrr")
+# install.packages("shiny")
+# install.packages("stringr")
+# install.packages("stringdist")
+#install.packages("xfun")
+
+#load libraries
+library(dplyr)
+library(tidyverse)
+library(ggplot2)
+#load libraries for fuel calculations
+library(boot)
+library(DT)
+library(emmeans)
+library(fs)
+# library(flexdashboard)
+# library(ggrepel)
+library(here)
+library(htmltools)
+#library(kableExtra)
+library(knitr)
+library(lubridate)
+#library(multcomp)
+#library(multcompView)
+# library(patchwork)
+#library(plotly)
+library(purrr)
+#library(reactable)
+#library(shiny)
+library(stringr)
+#library(stringdist)
+
+#set working directory
+path_data <- "C:/Users/imuscettola/Documents/R_data/20261203_SEGI6forcloud2trees/Raw/"
+path_out <- "C:/Users/imuscettola/Documents/R_data/20261203_SEGI6forcloud2trees/R_working/"
+
+#load data 
+Trees_raw <-read.csv(paste0(path_data, "Trees - Individuals (metric)_XPT.csv"))
+```
+
+#Data Tidying
+Note: Only do once. After the data is tidied, the code saves the tidy data as a csv so it can be quickly referenced in the future.
+##12/7/2025 IM Consider removing non-pertinent columns (i.e. trees remove CrFuBHt:CKR)
+
+### Trees 
+```{r}
+#clean up date, extract year of the visit, separate MacroPlot.Name into Monitoring Type and Plot Number
+Trees <- Trees_raw %>%
+  #Separate Date column into Date and Time columns
+  separate(Date, sep = " ", into = c("Date", "Time")) %>%
+  separate(Date, sep = "/", into = c("Month", "Day", "Year"), remove = FALSE) %>%
+  select(!c("Month", "Day")) %>%
+  # Separate MacroPlot.Name to get Monitoring type
+  separate(MacroPlot.Name, sep = ":", into = c("BurnType", "MonitoringType", "Plot"), remove = FALSE) %>%
+  # Remove relic X column
+  select(!X) %>%
+  #tidy the Tree data - noticed that there were trees with "d" status and "S" status in the data -> these need to be corrected to "D" status
+  mutate(Status = ifelse(Status == "d", "D", ifelse(Status == "S", "D", Status))) %>%
+   #calculate basal area metric (BA_m2) and imperial (BA_ft2)
+  mutate(DBH_in = DBH*0.393701, BA_m2 = pi*(DBH/2)^2/10000, BA_ft2 = pi*(DBH*0.393701/2)^2/144) %>%
+  #remove DD trees because the lack of DBH messes with subsequent analyses.
+  filter(!is.na(DBH)) %>%
+  #count of trees/ac needed for downstream analyses
+  mutate(Count = 1*0.24710538)
+  
+
+#Ensure blanks in visited column are NA
+Trees$Visited[Trees$Visited==""] <- NA
+
+# Filter for only data
+Trees_data <- Trees %>%
+  filter(is.na(Visited))
+
+#Filter for only headers
+Trees_header <- Trees_raw %>%
+  filter(Visited=="True") %>%
+  #Separate Date column into Date and Time columns
+  separate(Date, sep = " ", into = c("Date", "Time")) %>%
+  separate(Date, sep = "/", into = c("Month", "Day", "Year"), remove = FALSE) %>%
+  select(!c("Month", "Day")) %>%
+  # Separate MacroPlot.Name to get Monitoring type
+  separate(MacroPlot.Name, sep = ":", into = c("BurnType", "MonitoringType", "Plot"), remove = FALSE) %>%
+  # Remove relic X column
+  select(!X) %>%
+  #tidy the Tree data - noticed that there were trees with "d" status and "S" status in the data -> these need to be corrected to "D" status
+  mutate(Status = ifelse(Status == "d", "D", ifelse(Status == "S", "D", Status))) %>%
+   #calculate basal area metric (BA_m2) and imperial (BA_ft2)
+  mutate(DBH_in = DBH*0.393701, BA_m2 = pi*(DBH/2)^2/10000, BA_ft2 = pi*(DBH*0.393701/2)^2/144) %>%
+  #count of trees/ac needed for downstream analyses
+  mutate(Count = 1*0.24710538)
+
+rm(Trees, Trees_raw)
+```
+
+### Save tidy data as csv's 
+```{r}
+#save tidy data as csv
+write.csv(Trees_data, paste0(path_out, "SEGI6_Trees_data.csv"))
+write.csv(Trees_header, paste0(path_out, "SEGI6_Trees_header.csv"))
+```
+
+# Trees Data Visualizations
+
+##Tree Calculations 
+NOTE: these calculations include all trees (Dead & Down as well) regardless of whether they all have a measured DBH. It may be worthwhile to exclude dead & down trees for a more "accurate" tree density (trees per ac).
+```{r}
+
+#summarise for each monitoring status, plot, and tree status: BA, Trees/ac (or ha), and QMD
+Density_trees_all_m <- Trees_data %>%
+  group_by(Monitoring.Status,MacroPlot.Name, Status) %>%
+  #count instances of L/D trees in each plot (Count), calculate BA per ha of L/D trees in each plot using the individual tree's BA (BA_m2/ha) (area: 50m x 20m = 1000m2 = 0.1ha)
+  summarise(Count = n(), BA_m2.ha = sum(BA_m2)/0.1) %>%
+  #calculate the trees/ha using the Count and plot size (TPHa), calculate the QMD using the basal area of the stand, trees per ha, and k constant 0.00007854 
+  mutate(TPHa = Count/0.1, QMD_cm = sqrt(BA_m2.ha/TPHa/0.00007854))
+  
+#imperial units
+Density_trees_all_ft <- Trees_data %>%
+  group_by(Monitoring.Status, MacroPlot.Name, Status) %>%
+  #count trees in each plot (Count), calculate BA per ac of L/D tree species in each plot using the individual tree's BA_ft2 (BA_ft2.ac) (area: 50mx20m = 1000m2 = 0.247105)
+  summarise(Count = n(), BA_ft2.ac = sum(BA_ft2)/0.247105) %>%
+  #calculate the trees/ha using the Count and plot size (TPHa), calculate the QMD using the basal area of the stand, trees per ha, and k constant 0.005454154 
+  mutate(TPA = Count/0.247105 , QMD_in = sqrt(BA_ft2.ac/TPA/0.005454154))
+  
+
+## Calculate BA, QMD, and Tree density (TPA or TPHa) for each plot, monitoring status, tree status, and species
+
+Trees_data <- Trees_data %>%
+  mutate(HtCat = ifelse(Ht>=2&Ht<5, "2-5m", ifelse(Ht>=5&Ht<10, "5-10m", ifelse(Ht>=10&Ht<20, "10-20m", ifelse(Ht>=20&Ht<40, "20-40m", ifelse(Ht>40, "40+m", "<2m"))))))
+
+#imperial units
+Density_trees_Ht_ft <- Trees_data %>%
+  group_by(Monitoring.Status, MacroPlot.Name, Status, HtCat) %>%
+  #count trees in each plot (Count), calculate BA per ac of L/D tree species in each plot using the individual tree's BA_ft2 (BA_ft2.ac) (area: 50mx20m = 1000m2 = 0.247105)
+  summarise(Count = n(), BA_ft2.ac = sum(BA_ft2)/0.247105) %>%
+  #calculate the trees/ha using the Count and plot size (TPHa), calculate the QMD using the basal area of the stand, trees per ha, and k constant 0.005454154 
+  mutate(TPA = Count/0.247105 , QMD_in = sqrt(BA_ft2.ac/TPA/0.005454154)) 
+
+
+#add an empty row for dead QUKE in Post03 to make graphs prettier
+temp2 <- tibble(Monitoring.Status = as.factor("Post03"), Macro.PlotName = "B:FPIPO1T09:001", Status = "D", Species.Symbol ="QUKE1", Count = 0, BA_ft2.ac = 0, TPA = 0, QMD_in = 0)
+Density_trees_sp_ft <- bind_rows(Density_trees_sp_ft, temp2)
+
+#subset density to only the most recent pre- and post- read (Pre03 and Post03)
+prepost_trees_all_ft <- filter(Density_trees_all_ft, Monitoring.Status == "Pre03" | Monitoring.Status =="Post03") 
+prepost_trees_all_m <- filter(Density_trees_all_m, Monitoring.Status == "Pre03" | Monitoring.Status =="Post03") 
+prepost_trees_sp_ft <- filter(Density_trees_sp_ft, Monitoring.Status == "Pre03" | Monitoring.Status =="Post03") 
+prepost_trees_sp_m <- filter(Density_trees_sp_m, Monitoring.Status == "Pre03" | Monitoring.Status =="Post03") 
+
+#summarize trees/ac, QMD, basal area, and snags/ac by monitoring status
+Density_trees_all_ft_summary <- Density_trees_all_ft %>%
+  group_by(Monitoring.Status, Status) %>%
+  summarise(avg_TPA = mean(TPA),
+            sd_TPA = sd(TPA),
+            min_TPA = min(TPA),
+            max_TPA = max(TPA),
+            avg_BA_ft2.ac = mean(BA_ft2.ac),
+            sd_BA_ft2.ac = sd(BA_ft2.ac),
+            min_BA_ft2.ac = min(BA_ft2.ac),
+            max_BA_ft2.ac = max(BA_ft2.ac),
+            avg_QMD_in = mean(QMD_in),
+            sd_QMD_in = sd(QMD_in),
+            min_QMD_in = min(QMD_in),
+            max_QMD_in = max(QMD_in))
+```
+save summary table
+```{r}
+#save summary table
+#write.csv(Density_trees_all_ft_summary, paste0(path_out, "CGWestRx_Density_trees_all_ft_summary.csv"))
+```
+
+summarizing tree data for trees with DBH > 6in
+```{r}
+Density_trees_grt6_ft <- temp %>%
+  filter(DBH_in >= 6) %>%
+  group_by(Monitoring.Status, MacroPlot.Name, Status) %>%
+  #count trees in each plot (Count), calculate BA per ac of L/D tree species in each plot using the individual tree's BA_ft2 (BA_ft2.ac) (area: 50mx20m = 1000m2 = 0.247105)
+  summarise(Count = n(), BA_ft2.ac = sum(BA_ft2)/0.247105) %>%
+  #calculate the trees/ha using the Count and plot size (TPHa), calculate the QMD using the basal area of the stand, trees per ha, and k constant 0.005454154 
+  mutate(TPA = Count/0.247105 , QMD_in = sqrt(BA_ft2.ac/TPA/0.005454154))
+
+Density_trees_grt6_ft_summary <- Density_trees_grt6_ft %>%
+  group_by(Monitoring.Status, Status) %>%
+  summarise(avg_TPA = mean(TPA),
+            sd_TPA = sd(TPA),
+            min_TPA = min(TPA),
+            max_TPA = max(TPA),
+            avg_BA_ft2.ac = mean(BA_ft2.ac),
+            sd_BA_ft2.ac = sd(BA_ft2.ac),
+            min_BA_ft2.ac = min(BA_ft2.ac),
+            max_BA_ft2.ac = max(BA_ft2.ac),
+            avg_QMD_in = mean(QMD_in),
+            sd_QMD_in = sd(QMD_in),
+            min_QMD_in = min(QMD_in),
+            max_QMD_in = max(QMD_in))
+  
+```
+
+
+## Plotting DBH
+```{r}
+#DBH for all monitoring statuses and live/dead status
+hist1 <- ggplot(Trees_data, aes(x=DBH*0.39370079)) +
+  geom_histogram(binwidth=1) +
+  facet_grid(Status~Monitoring.Status, scales = "free")
+hist1
+
+```
+
+## Plotting Basal Area
+
+Across all monitoring statuses (full dataset)
+```{r}
+
+  
+```
+
+Looking only at pre- and post-burn of most recent burn (Cedar West Rx)
+```{r}
+#plot all trees regardless of species. By status 
+t1 <- ggplot(prepost_trees_all_ft, aes(x=Monitoring.Status, y=BA_ft2.ac, fill=Status)) +
+  geom_boxplot(position = position_dodge(0.8)) +
+  theme_bw() +
+  labs(x="Monitoring Status", y = "Basal Area (ft^2/ac)", title = "Pre- and Post- Cedar West Rx: Basal Area by Tree Status") +
+  scale_fill_manual(values = c("#665191", "#ffa600"),
+                    labels = c("L" = "Live", "D" = "Dead")) + 
+  geom_vline(xintercept = 1.5, linetype="dashed", color = "red", linewidth = 0.5)
+t1
+
+#now by species of tree
+t2 <- ggplot(prepost_trees_sp_ft, aes(x=Monitoring.Status, y=BA_ft2.ac, fill=Status)) +
+  geom_boxplot(position = position_dodge(0.8)) +
+  theme_bw() +
+  labs(x="Monitoring Status", y = "Basal Area (ft^2/ac)", title = "Pre- and Post- Cedar West Rx: Basal Area by Species") +
+  scale_fill_manual(values = c("#665191", "#ffa600"),
+                    labels = c("L" = "Live", "D" = "Dead")) + 
+  geom_vline(xintercept = 1.5, linetype="dashed", color = "red", linewidth = 0.5) + 
+  facet_wrap(~Species.Symbol, scales="free_y")
+t2
+
+#by size class
+t3 <- ggplot(Trees_data, aes())
+```
+
+
+## Quadratic Mean Diameter 
+looking only at pre- post-burn
+```{r}
+#plot all trees regardless of species. By status 
+t3 <- ggplot(prepost_trees_all_ft, aes(x=Monitoring.Status, y=QMD_in, fill=Status)) +
+  geom_boxplot(position = position_dodge(0.8)) +
+  theme_bw() +
+  labs(x="Monitoring Status", y = "Quadratic Mean Diameter (in)", title = "Pre- and Post- Cedar West Rx: Quadratic Mean Diameter by Tree Status") +
+  scale_fill_manual(values = c("#665191", "#ffa600"),
+                    labels = c("L" = "Live", "D" = "Dead")) + 
+  geom_vline(xintercept = 1.5, linetype="dashed", color = "red", linewidth = 0.5)
+t3
+
+#now by species of tree
+t4 <- ggplot(prepost_trees_sp_ft, aes(x=Monitoring.Status, y=QMD_in, fill=Status)) +
+  geom_boxplot(position = position_dodge(0.8)) +
+  theme_bw() +
+  labs(x="Monitoring Status", y = "Quadratic Mean Diameter (in)", title = "Pre- and Post- Cedar West Rx: Quadratic Mean Diameter by Species") +
+  scale_fill_manual(values = c("#665191", "#ffa600"),
+                    labels = c("L" = "Live", "D" = "Dead")) + 
+  geom_vline(xintercept = 1.5, linetype="dashed", color = "red", linewidth = 0.5) + 
+  facet_wrap(~Species.Symbol, scales="free_y")
+t4
+```
+## Plotting Tree Density (Trees per ac or ha)
+```{r}
+#plot all trees regardless of species. By status 
+t5 <- ggplot(prepost_trees_all_ft, aes(x=Monitoring.Status, y=TPA, fill=Status)) +
+  geom_boxplot(position = position_dodge(0.8)) +
+  theme_bw() +
+  labs(x="Monitoring Status", y = "Trees per Acre", title = "Pre- and Post- Cedar West Rx: Trees per Acre by Tree Status") +
+  scale_fill_manual(values = c("#665191", "#ffa600"),
+                    labels = c("L" = "Live", "D" = "Dead")) + 
+  geom_vline(xintercept = 1.5, linetype="dashed", color = "red", linewidth = 0.5)
+t5
+
+#now by species of tree
+t6 <- ggplot(prepost_trees_sp_ft, aes(x=Monitoring.Status, y=TPA, fill=Status)) +
+  geom_boxplot(position = position_dodge(0.8)) +
+  theme_bw() +
+  labs(x="Monitoring Status", y = "Trees per Acre", title = "Pre- and Post- Cedar West Rx: Trees per Acre by Species") +
+  scale_fill_manual(values = c("#665191", "#ffa600"),
+                    labels = c("L" = "Live", "D" = "Dead")) + 
+  geom_vline(xintercept = 1.5, linetype="dashed", color = "red", linewidth = 0.5) + 
+  facet_wrap(~Species.Symbol, scales="free_y")
+t6
+```
+
+
