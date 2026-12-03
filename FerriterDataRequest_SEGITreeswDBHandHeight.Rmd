@@ -117,7 +117,7 @@ Trees_data <- Trees %>%
   filter(is.na(Visited))
 
 #Filter for only headers
-header_DBHandHt <- Trees %>%
+Trees_header <- Trees %>%
   filter(!is.na(Visited))
 
 rm(Trees, Trees_raw)
@@ -438,6 +438,8 @@ errors_Trees_Ht <- qaqc(data, query, query_message, values_check)
 
 Live crown base height values are valid. Rosner's test for outliers, flagging negative values, flagging values that are larger than the height of the tree.
 
+NOTE: way to improve test would be to look for NA values when there is at least 1 non-NA LiCrBHt.
+
 ```{r}
 # Perform Rosner's Test for outliers.
 # This test is most appropriate when the sample size is large (n > 20). 
@@ -618,11 +620,12 @@ Codes are valid values
 ```{r}
 #DamCd1
 #Set parameters
+#Note: 12/2/26 IM added "" as valid value because so many Damage Codes came up in error log for being ""
 data <- Trees_DBHandHt
 query <- "Valid Damage Codes"
 query_message <- "Damage Code"
 values_data <- data$DamCd1
-values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND")
+values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND", "")
 values_check <- 
   is.na(values_data) | 
   (values_data %in% values_valid)
@@ -638,7 +641,7 @@ data <- Trees_DBHandHt
 query <- "Valid Damage Codes"
 query_message <- "Damage Code"
 values_data <- data$DamCd2
-values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND")
+values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND", "")
 values_check <- 
   is.na(values_data) |
   (values_data %in% values_valid)
@@ -654,7 +657,7 @@ data <- Trees_DBHandHt
 query <- "Valid Damage Codes"
 query_message <- "Damage Code"
 values_data <- data$DamCd3
-values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND")
+values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND", "")
 values_check <- 
   is.na(values_data) | 
   (values_data %in% values_valid)
@@ -670,7 +673,7 @@ data <- Trees_DBHandHt
 query <- "Valid Damage Codes"
 query_message <- "Damage Code"
 values_data <- data$DamCd4
-values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND")
+values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND", "")
 values_check <- 
   is.na(values_data) |
   (values_data %in% values_valid)
@@ -686,7 +689,7 @@ data <- Trees_DBHandHt
 query <- "Valid Damage Codes"
 query_message <- "Damage Code"
 values_data <- data$DamCd5
-values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND")
+values_valid <- c("ABGR", "BIRD", "BLIG", "BROK", "BROM", "BURL", "CONK", "CROK", "DTOP", "EPIC", "EPIP", "FIRE", "FORK", "FRST", "GALL", "HOLW", "INSE", "LEAN", "LICH", "LIGT", "MAMM", "MISL", "MOSS", "OZON", "ROOT", "ROTT", "SPAR", "SPRT", "TWIN", "UMAN", "WOND", "")
 values_check <- 
   is.na(values_data) |
   (values_data %in% values_valid)
@@ -793,6 +796,8 @@ Trees change status from D to L over time.
 
 Filter for Status = L. Check that the sample event date is not later than the death date.
 
+
+
 NOTE: Error log will consolidate errors by Tag Number and Plot. This is needed because it flags every instance of the specific tree, not just the read where it became alive again. Functionally, it still achieves the desired objective and the consolidation code cleans up the error log data frame, but it does not highlight the specific year in which the tree "resurrected". The "MinDeadDate" is the starting point. Usually the very next read is where the tree was marked as "Live" once more, but this may not be the case across all plots and reads. For future users: ignore the number in parentheses.
 
 ```{r}
@@ -805,7 +810,7 @@ query <- "Trees Status"
 query_message <- paste0("Tag ", data$TagNo, ": Status = ", data$Status, ". ", "Death date")
 values_data <- (data$MinDeadDate)
 values_valid <- (data$Date)
-values_check <- (values_data >= values_valid) %>% replace_na(TRUE)
+values_check <- (values_data <= values_valid) %>% replace_na(TRUE)
 
 # Identify errors
 errors_Trees_CrossYear_Status <- qaqc(data, query, query_message, values_check)
